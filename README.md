@@ -15,6 +15,8 @@ Visitor question ─► token → organization ─► classify (System 1) ─►
 
 ## 1. Setup
 
+> **Quick start:** `./setup.sh && npm start`. See **[SETUP.md](SETUP.md)** for the full step-by-step guide, a walkthrough of the app, questions to try, and troubleshooting.
+
 **Prerequisites:** Node.js **22.13+** (built and tested on Node 24). The app uses the built-in `node:sqlite`, so there is nothing native to compile. You also need a **Groq API key** from https://console.groq.com/keys.
 
 ```bash
