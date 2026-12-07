@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Assistant</title>
+  <link rel="stylesheet" href="/css/app.css" />
+  <style>
+    html, body { height: 100%; }
+    body { display: flex; flex-direction: column; background: var(--surface); }
+    .top { padding: 0.85rem 1.1rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 0.6rem; }
+    .dot { width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 0.9rem; }
+    .top .t { font-weight: 600; }
+    .top .s { font-size: 0.8rem; color: var(--muted); }
+    #log { flex: 1; overflow-y: auto; padding: 1.1rem; display: flex; flex-direction: column; gap: 0.9rem; background: var(--bg); }
+    .msg { max-width: 92%; padding: 0.7rem 0.9rem; border-radius: 12px; }
+    .msg.user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; white-space: pre-wrap; }
+    .msg.bot { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+    .msg.bot p { margin: 0 0 0.5rem; } .msg.bot p:last-child { margin: 0; }
+    .msg.bot ul { margin: 0.25rem 0 0.5rem; padding-left: 1.1rem; }
+    .cite { display: inline-block; font-size: 0.7rem; font-weight: 600; background: var(--accent-soft); color: var(--accent); border-radius: 4px; padding: 0 0.3rem; margin: 0 0.1rem; vertical-align: 1px; cursor: help; }
+    .refs { margin-top: 0.6rem; border-top: 1px solid var(--border); padding-top: 0.5rem; font-size: 0.82rem; }
+    .refs .h { color: var(--muted); font-weight: 600; font-size: 0.75rem; text-transform: uppercase; letter-spacing: .04em; margin-bottom: .25rem; }
+    .refs details { margin: 0.2rem 0; } .refs summary { cursor: pointer; }
+    .refs blockquote { margin: 0.3rem 0 0.4rem; padding: 0.4rem 0.6rem; background: var(--bg); border-left: 3px solid var(--border); color: var(--muted); }
+    .decision { margin-top: 0.6rem; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; font-size: 0.85rem; }
+    .verdict { padding: 0.45rem 0.7rem; font-weight: 600; }
+    .verdict.yes { background: var(--ok-soft); color: var(--ok); }
+    .verdict.no { background: var(--bad-soft); color: var(--bad); }
+    .verdict.insufficient_information { background: var(--warn-soft); color: var(--warn); }
+    .dec { padding: 0.45rem 0.7rem; border-top: 1px solid var(--border); }
+    .dec .q { font-weight: 500; }
+    .cond { display: flex; gap: 0.4rem; color: var(--muted); margin-top: 0.15rem; }
+    .cond .i { width: 1.1rem; flex: none; text-align: center; font-weight: 700; }
+    .i.t { color: var(--ok); } .i.f { color: var(--bad); } .i.u { color: var(--warn); }
+    .trace { margin-top: 0.5rem; font-size: 0.78rem; color: var(--muted); }
+    .trace summary { cursor: pointer; }
+    .trace ol { margin: 0.35rem 0 0; padding-left: 1.2rem; }
+    .kind { font-size: 0.68rem; font-weight: 600; padding: 0 0.35rem; border-radius: 4px; margin-right: 0.25rem; }
+    .kind.llm { background: #f1e8ff; color: #6b2fd0; } .kind.system1 { background: var(--ok-soft); color: var(--ok); }
+    .kind.retrieval { background: var(--accent-soft); color: var(--accent); } .kind.app { background: #eef0f3; color: var(--muted); }
+    .typing { color: var(--muted); font-size: 0.85rem; }
+    form { display: flex; gap: 0.5rem; padding: 0.8rem; border-top: 1px solid var(--border); background: var(--surface); }
+    form textarea { resize: none; height: 44px; max-height: 140px; }
+    .foot { text-align: center; font-size: 0.72rem; color: var(--muted); padding: 0 0 0.5rem; background: var(--surface); }
+    body.embed .top { padding: 0.6rem 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div class="dot" id="avatar">A</div>
+    <div><div class="t" id="title">Assistant</div><div class="s">Answers come only from this organization's documents</div></div>
+  </div>
+  <div id="log" aria-live="polite"></div>
+  <form id="ask">
+    <textarea id="q" placeholder="Ask a question…" maxlength="1000" aria-label="Your question"></textarea>
+    <button class="btn primary" id="send" type="submit">Send</button>
+  </form>
+  <div class="foot">AI-generated answers can be wrong, so check the cited sources for important decisions.</div>
+
+  <script type="module">
+    import { esc } from '/js/common.js';
+    const token = decodeURIComponent(location.pathname.split('/').filter(Boolean).pop());
+    const params = new URLSearchParams(location.search);
+    if (params.get('embed') === '1') document.body.classList.add('embed');
+    const log = document.getElementById('log');
+
+    fetch('/api/assistant-info', { headers: { 'X-Assistant-Token': token } })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!d.organizationName) return;
+        document.getElementById('title').textContent = `${d.organizationName} Assistant`;
+        document.getElementById('avatar').textContent = d.organizationName[0].toUpperCase();
+        document.title = `${d.organizationName} — Assistant`;
+        bot(`<p>Hi! I can answer questions about <strong>${esc(d.organizationName)}</strong>'s documents and check whether rules apply to your situation. For eligibility questions, include your details (for example your year, GPA or years of service).</p>`);
+      });
+
+    function add(cls, html) {
+      const el = document.createElement('div');
+      el.className = `msg ${cls}`;
+      el.innerHTML = html;
+      log.appendChild(el);
+      log.scrollTop = log.scrollHeight;
+      return el;
+    }
+    const bot = (html) => add('bot', html);
+
+    function formatAnswer(text, refs) {
+      const tip = Object.fromEntries(refs.flatMap((r) => r.refs.map((id) => [id, r.label])));
+      const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\[(S\d+)\]/g, (m, id) => `<span class="cite" title="${esc(tip[id] ?? id)}">${id}</span>`);
+      const blocks = text.split(/\n{2,}/);
+      return blocks
+        .map((b) => {
+          const lines = b.split('\n');
+          if (lines.every((l) => /^\s*([-*•]|\d+\.)\s+/.test(l))) {
+            return `<ul>${lines.map((l) => `<li>${inline(l.replace(/^\s*([-*•]|\d+\.)\s+/, ''))}</li>`).join('')}</ul>`;
+          }
+          return `<p>${lines.map(inline).join('<br>')}</p>`;
+        })
+        .join('');
+    }
+
+    const ICON = { true: ['✓', 't'], false: ['✗', 'f'], unknown: ['?', 'u'] };
+    const VERDICT = { yes: 'Result: Yes, the conditions are met', no: 'Result: No, the conditions are not met', insufficient_information: 'Result: more information needed' };
+    const valueText = (d) =>
+      d.type === 'score' ? `score ${d.value} (${d.band})` : d.type === 'choice' ? (d.value === 'none' ? 'no option applies' : d.value === 'unknown' ? 'undetermined' : d.value) : d.value === true ? 'yes' : d.value === false ? 'no' : 'unknown';
+
+    function renderDecision(dec) {
+      if (!dec) return '';
+      return `<div class="decision"><div class="verdict ${dec.verdict}">${VERDICT[dec.verdict]}</div>${dec.decisions
+        .map(
+          (d) => `<div class="dec"><div class="q">${esc(d.question)} <span class="badge">${d.type}: ${esc(valueText(d))}</span></div>${d.conditions
+            .map((c) => {
+              const [sym, cls] = ICON[String(c.result)] ?? ICON.unknown;
+              return `<div class="cond"><span class="i ${cls}">${sym}</span><span>${esc(c.rule)}: ${esc(c.reason)}</span></div>`;
+            })
+            .join('')}</div>`
+        )
+        .join('')}${dec.missingFacts?.length ? `<div class="dec">Missing: ${esc(dec.missingFacts.map((f) => f.replace(/_/g, ' ')).join(', '))}</div>` : ''}</div>`;
+    }
+
+    function renderRefs(refs) {
+      if (!refs?.length) return '';
+      return `<div class="refs"><div class="h">Sources</div>${refs
+        .map((r) => `<details><summary>${esc(r.label)} <span class="muted">(${r.refs.join(', ')})</span></summary><blockquote>${esc(r.snippet)}</blockquote></details>`)
+        .join('')}</div>`;
+    }
+
+    function renderTrace(trace) {
+      return `<details class="trace"><summary>How this answer was produced</summary><ol>${trace
+        .map((s) => `<li><span class="kind ${s.kind}">${s.kind === 'system1' ? 'System 1' : s.kind.toUpperCase()}</span>${esc(s.name.replace(/_/g, ' '))}${s.model ? ` · ${esc(s.model)}` : ''} · ${s.ms} ms${s.parallel ? ' · parallel' : ''}${s.error ? ` · <span style="color:var(--bad)">${esc(s.error)}</span>` : ''}</li>`)
+        .join('')}</ol></details>`;
+    }
+
+    const form = document.getElementById('ask');
+    const q = document.getElementById('q');
+    q.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        form.requestSubmit();
+      }
+    });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const question = q.value.trim();
+      if (!question) {
+        q.focus();
+        return;
+      }
+      add('user', esc(question));
+      q.value = '';
+      const btn = document.getElementById('send');
+      btn.disabled = true;
+      const pending = bot('<span class="typing">Searching the knowledge base and evaluating rules…</span>');
+      try {
+        const res = await fetch('/api/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Assistant-Token': token },
+          body: JSON.stringify({ question }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data?.error?.message || 'Something went wrong.');
+        pending.innerHTML =
+          formatAnswer(data.answer, data.references) +
+          (data.warning ? `<div class="alert warn">${esc(data.warning)}</div>` : '') +
+          renderDecision(data.decision) +
+          renderRefs(data.references) +
+          renderTrace(data.trace);
+      } catch (err) {
+        pending.innerHTML = `<div class="alert error" style="margin:0">${esc(err.message)}</div>`;
+      } finally {
+        btn.disabled = false;
+        log.scrollTop = log.scrollHeight;
+        q.focus();
+      }
+    });
+  </script>
+</body>
+</html>

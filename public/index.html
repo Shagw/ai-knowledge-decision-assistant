@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Knowledge & Decision Assistant — Sign in</title>
+  <link rel="stylesheet" href="/css/app.css" />
+  <style>
+    .wrap { min-height: 100vh; display: grid; grid-template-columns: 1.1fr 1fr; }
+    .hero { padding: 4rem 3.5rem; background: #101830; color: #e8ecf8; display: flex; flex-direction: column; justify-content: center; }
+    .hero h1 { font-size: 2rem; color: #fff; }
+    .hero ol { padding-left: 1.2rem; color: #c3cbe2; }
+    .hero li { margin: 0.35rem 0; }
+    .flow { margin-top: 1.5rem; font-size: 0.85rem; color: #9fb0e0; line-height: 1.9; }
+    .flow b { color: #fff; font-weight: 600; }
+    .panel { display: flex; align-items: center; justify-content: center; padding: 2rem; }
+    .panel .card { width: 100%; max-width: 400px; }
+    .tabs { display: flex; gap: 0.25rem; background: #eef0f3; padding: 0.25rem; border-radius: 8px; margin-bottom: 1rem; }
+    .tabs button { flex: 1; border: 0; background: transparent; padding: 0.45rem; border-radius: 6px; font: inherit; font-weight: 500; cursor: pointer; color: var(--muted); }
+    .tabs button[aria-selected=true] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+    form .btn { width: 100%; margin-top: 1.1rem; }
+    @media (max-width: 860px) { .wrap { grid-template-columns: 1fr; } .hero { padding: 2.5rem 1.5rem; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <h1>Knowledge & Decision Assistant</h1>
+      <p>Turn your organization's PDFs into an assistant that answers questions with sources and checks eligibility rules for each visitor's situation.</p>
+      <ol>
+        <li>Upload up to 10 PDFs as your knowledge base</li>
+        <li>Get a private assistant link and embed code</li>
+        <li>Visitors ask questions with no account needed</li>
+      </ol>
+      <div class="flow">
+        <b>Question</b> → classify (System 1) → retrieve your documents → <b>LLM</b> understands &amp; decomposes →
+        Boolean / Choice / Score decisions (System 1, in parallel) → combine → <b>LLM</b> writes the answer → <b>answer + sources</b>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="card">
+        <div class="tabs" role="tablist">
+          <button role="tab" aria-selected="true" data-tab="login">Log in</button>
+          <button role="tab" aria-selected="false" data-tab="register">Create account</button>
+        </div>
+        <div id="err" class="alert error hidden" role="alert"></div>
+
+        <form id="login" autocomplete="on">
+          <label for="le">Email</label>
+          <input id="le" name="email" type="email" required autocomplete="username" />
+          <label for="lp">Password</label>
+          <input id="lp" name="password" type="password" required autocomplete="current-password" />
+          <button class="btn primary" type="submit">Log in</button>
+        </form>
+
+        <form id="register" class="hidden">
+          <label for="ro">Organization name</label>
+          <input id="ro" name="organizationName" type="text" required minlength="2" maxlength="80" />
+          <label for="re">Admin email</label>
+          <input id="re" name="email" type="email" required autocomplete="username" />
+          <label for="rp">Password <span class="muted small">(min. 8 characters)</span></label>
+          <input id="rp" name="password" type="password" required minlength="8" autocomplete="new-password" />
+          <button class="btn primary" type="submit">Create organization</button>
+        </form>
+      </div>
+    </section>
+  </div>
+  <script type="module">
+    import { api, $ } from '/js/common.js';
+    try { await api('/api/admin/me'); location.replace('/dashboard'); } catch {}
+
+    const err = $('#err');
+    document.querySelectorAll('[data-tab]').forEach((b) =>
+      b.addEventListener('click', () => {
+        document.querySelectorAll('[data-tab]').forEach((x) => x.setAttribute('aria-selected', x === b));
+        $('#login').classList.toggle('hidden', b.dataset.tab !== 'login');
+        $('#register').classList.toggle('hidden', b.dataset.tab !== 'register');
+        err.classList.add('hidden');
+      })
+    );
+    for (const id of ['login', 'register']) {
+      $('#' + id).addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = e.target.querySelector('button');
+        btn.disabled = true;
+        err.classList.add('hidden');
+        try {
+          await api(`/api/admin/auth/${id}`, { method: 'POST', body: Object.fromEntries(new FormData(e.target)) });
+          location.replace('/dashboard');
+        } catch (ex) {
+          err.textContent = ex.message;
+          err.classList.remove('hidden');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    }
+  </script>
+</body>
+</html>

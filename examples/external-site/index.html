@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Campus News — external demo site</title>
+  <style>
+    body { margin: 0; font-family: Georgia, 'Times New Roman', serif; color: #222; background: #fbfaf7; }
+    header { background: #3b1f2b; color: #fff; padding: 1.2rem 2rem; }
+    header h1 { margin: 0; font-size: 1.6rem; letter-spacing: .02em; }
+    header p { margin: .2rem 0 0; opacity: .75; font-family: system-ui, sans-serif; font-size: .9rem; }
+    main { max-width: 1000px; margin: 2rem auto; padding: 0 1.5rem; display: grid; grid-template-columns: 1.6fr 1fr; gap: 2rem; }
+    article h2 { font-size: 1.5rem; margin-top: 0; }
+    article p { line-height: 1.7; }
+    aside { font-family: system-ui, sans-serif; }
+    .note { font-family: system-ui, sans-serif; font-size: .85rem; background: #fff3cd; border: 1px solid #f0d98a; padding: .75rem 1rem; border-radius: 8px; margin: 1rem auto; max-width: 1000px; }
+    code { background: #f1f1f1; padding: 0 .25rem; border-radius: 4px; }
+    @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Campus News</h1>
+    <p>An unrelated third-party website, served from a different origin (port 5500), embedding the assistant</p>
+  </header>
+  <div class="note" id="note"></div>
+  <main>
+    <article>
+      <h2>Scholarship season opens next week</h2>
+      <p>Applications for the 2026/27 academic year open on Monday. Students are encouraged to read the rules carefully. Several awards cannot be combined, and some have minimum GPA requirements.</p>
+      <p>Not sure whether you qualify? Use the <strong>chat button in the bottom-right corner</strong>, or the inline assistant on this page. Describe your situation and it checks the official rules for you, with references to the exact document and page.</p>
+      <p>Questions about deadlines, hostel rooms or exam re-sits? The assistant can answer those too.</p>
+    </article>
+    <aside>
+      <h3>Inline assistant (iframe embed)</h3>
+      <div id="inline"></div>
+    </aside>
+  </main>
+
+  <!--
+    How embedding works on a real site:
+      <script src="http://localhost:3000/embed.js" data-assistant-token="ast_..." async></script>
+    This demo page reads ?token=...&host=... from its own URL so it works with any freshly generated token.
+  -->
+  <script>
+    (function () {
+      var p = new URLSearchParams(location.search);
+      var token = p.get('token');
+      var host = (p.get('host') || 'http://localhost:3000').replace(/\/$/, '');
+      var note = document.getElementById('note');
+      if (!token) {
+        note.innerHTML = 'No assistant token was given. Open this page from the dashboard link <em>“Preview on the demo external website”</em>, or add <code>?token=ast_...</code> to the URL.';
+        return;
+      }
+      note.innerHTML = 'Embedding assistant from <code>' + host + '</code> using the floating script embed and an inline iframe.';
+      var s = document.createElement('script');
+      s.src = host + '/embed.js';
+      s.async = true;
+      s.setAttribute('data-assistant-token', token);
+      document.body.appendChild(s);
+
+      var f = document.createElement('iframe');
+      f.src = host + '/a/' + encodeURIComponent(token) + '?embed=1';
+      f.title = 'AI assistant';
+      f.style.cssText = 'width:100%;height:560px;border:1px solid #ddd;border-radius:12px;background:#fff';
+      document.getElementById('inline').appendChild(f);
+    })();
+  </script>
+</body>
+</html>

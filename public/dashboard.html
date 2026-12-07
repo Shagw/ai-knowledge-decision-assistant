@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dashboard — Knowledge & Decision Assistant</title>
+  <link rel="stylesheet" href="/css/app.css" />
+  <style>
+    header { background: var(--surface); border-bottom: 1px solid var(--border); }
+    header .inner { max-width: 1100px; margin: 0 auto; padding: 0.8rem 1.25rem; display: flex; align-items: center; gap: 1rem; }
+    header .brand { font-weight: 700; }
+    nav { display: flex; gap: 0.25rem; }
+    nav a { padding: 0.4rem 0.75rem; border-radius: 6px; color: var(--muted); text-decoration: none; font-weight: 500; }
+    nav a.active { background: var(--accent-soft); color: var(--accent); }
+    main { max-width: 1100px; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; display: grid; gap: 1.25rem; }
+    section[id] { scroll-margin-top: 1rem; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+    .drop { border: 2px dashed var(--border); border-radius: var(--radius); padding: 1.4rem; text-align: center; color: var(--muted); cursor: pointer; transition: border-color .15s, background .15s; }
+    .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+    .drop strong { color: var(--text); }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; }
+    .stat { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.85rem 1rem; }
+    .stat .v { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .stat .l { color: var(--muted); font-size: 0.85rem; }
+    .urlbox { display: flex; gap: 0.5rem; }
+    .urlbox input { font-family: ui-monospace, Menlo, monospace; font-size: 0.85rem; }
+    .results li { margin: 0.25rem 0; }
+    dialog { border: 0; border-radius: var(--radius); padding: 0; width: min(760px, 94vw); box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+    dialog .body { padding: 1.25rem; max-height: 75vh; overflow: auto; }
+    dialog pre { background: #f6f7f9; padding: 0.75rem; border-radius: 8px; white-space: pre-wrap; }
+    @media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } .stats { grid-template-columns: 1fr 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="inner">
+      <span class="brand">Knowledge & Decision Assistant</span>
+      <nav>
+        <a href="#kb" class="active">Knowledge base</a>
+        <a href="#assistant">Assistant</a>
+        <a href="#usage">Usage</a>
+      </nav>
+      <span class="spacer"></span>
+      <span id="orgName" class="muted"></span>
+      <button id="logout" class="btn small">Log out</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="kb" class="card">
+      <div class="row">
+        <div>
+          <h2>Knowledge base</h2>
+          <p class="muted small" id="limitsText">Up to 10 PDFs · 20 pages and 10 MB each</p>
+        </div>
+        <span class="spacer"></span>
+        <div style="min-width:220px">
+          <div class="small muted" id="usedText">0 of 10 documents</div>
+          <div class="progress"><span id="usedBar" style="width:0%"></span></div>
+        </div>
+      </div>
+
+      <div id="drop" class="drop" tabindex="0" role="button" aria-label="Upload PDFs">
+        <strong>Drop PDFs here</strong> or click to choose files
+        <div class="small">Text-based PDFs only (scanned images are not supported)</div>
+      </div>
+      <input id="file" type="file" accept="application/pdf,.pdf" multiple class="hidden" />
+      <input id="replaceFile" type="file" accept="application/pdf,.pdf" class="hidden" />
+      <div id="uploadMsg"></div>
+
+      <table>
+        <thead><tr><th>Document</th><th class="num">Pages</th><th class="num">Size</th><th class="num">Chunks</th><th>Uploaded</th><th></th></tr></thead>
+        <tbody id="docs"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+      </table>
+    </section>
+
+    <section id="assistant" class="grid2">
+      <div class="card">
+        <h2>Assistant link</h2>
+        <p class="muted small">Anyone with this link can ask questions about your knowledge base, with no login required. It grants no access to this dashboard or to your files.</p>
+        <div class="urlbox">
+          <input id="url" type="text" readonly />
+          <button class="btn" id="copyUrl">Copy</button>
+          <a class="btn" id="openUrl" target="_blank" rel="noopener">Open</a>
+        </div>
+        <p class="small muted" style="margin-top:.5rem">Token last rotated: <span id="rotated">—</span></p>
+        <button class="btn danger" id="regen">Regenerate token</button>
+        <p class="small muted" style="margin-top:.5rem">Regenerating immediately disables the old link and every page where it is embedded.</p>
+      </div>
+      <div class="card">
+        <h2>Embed on your website</h2>
+        <p class="small muted">Option A: a floating chat button (recommended). Paste before <code>&lt;/body&gt;</code>.</p>
+        <div class="codebox mono"><button class="btn small" data-copy="script">Copy</button><span id="embedScript"></span></div>
+        <p class="small muted" style="margin-top:.9rem">Option B: an inline iframe.</p>
+        <div class="codebox mono"><button class="btn small" data-copy="iframe">Copy</button><span id="embedIframe"></span></div>
+        <p class="small" style="margin-top:.9rem"><a id="demoSite" target="_blank" rel="noopener">Preview on the demo external website ↗</a> <span class="muted">(run <code>npm run demo:site</code>)</span></p>
+      </div>
+    </section>
+
+    <section id="usage" class="card">
+      <div class="row"><h2>Usage</h2><span class="spacer"></span><button class="btn small" id="refreshUsage">Refresh</button></div>
+      <div class="stats">
+        <div class="stat"><div class="v" id="sAsked">0</div><div class="l">Questions asked</div></div>
+        <div class="stat"><div class="v" id="sAnswered">0</div><div class="l">Answered</div></div>
+        <div class="stat"><div class="v" id="sNo">0</div><div class="l">Not in knowledge base</div></div>
+        <div class="stat"><div class="v" id="sReview">0</div><div class="l">Needs human review / errors</div></div>
+      </div>
+      <h3 style="margin-top:1.25rem">Recent questions</h3>
+      <table>
+        <thead><tr><th>Question</th><th>Type</th><th>Outcome</th><th class="num">Latency</th><th>When</th><th></th></tr></thead>
+        <tbody id="recent"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <dialog id="traceDlg">
+    <div class="body">
+      <div class="row"><h3>Pipeline trace</h3><span class="spacer"></span><button class="btn small" onclick="this.closest('dialog').close()">Close</button></div>
+      <p class="small muted">Each step of the pipeline with its inputs and outputs: LLM, System 1 model, retrieval or application logic.</p>
+      <pre id="traceBody" class="mono"></pre>
+    </div>
+  </dialog>
+
+  <script type="module" src="/js/dashboard.js"></script>
+</body>
+</html>
